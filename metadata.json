@@ -1,0 +1,6 @@
+{
+  "name": "SupportOps Decision Lab",
+  "description": "Interactive workforce management what-if scenario simulator modeling Erlang C service levels, offered load, agent occupancy, capacity deficits, and staffing cost impacts across global support queues.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
