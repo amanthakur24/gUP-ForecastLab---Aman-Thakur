@@ -75,16 +75,17 @@ export function computeCostSlaFrontier(
     let unstableIntervals = 0;
 
     for (const r of records) {
+      const concurrency = r.concurrency && r.concurrency > 0 ? r.concurrency : 1;
       const v = r.forecast_contacts * demandMult;
-      const h = r.aht_seconds;
-      const a = (v * h) / INTERVAL_SECONDS;
+      const effH = r.aht_seconds / concurrency;
+      const a = (v * effH) / INTERVAL_SECONDS;
 
       const baseSched = r.scheduled_agents;
       const sched = Math.max(1, Math.round(baseSched * staffMult));
       const avail = Math.floor(sched * (1 - shrinkFrac));
 
       if (a > 0 && avail <= a) unstableIntervals++;
-      const sl = erlangCServiceLevel(a, avail, h, inputs.waitSeconds);
+      const sl = erlangCServiceLevel(a, avail, effH, inputs.waitSeconds);
 
       totalContacts += v;
       eligibleContacts += v * sl;

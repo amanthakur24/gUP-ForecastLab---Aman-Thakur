@@ -16,7 +16,7 @@ export interface OutageScenarioInputs {
 
 export const DEFAULT_OUTAGE_INPUTS: OutageScenarioInputs = {
   outageStartIdx: 4,           // 10:00
-  durationIntervals: 4,        // 2.0 hours (10:00–12:00)
+  durationIntervals: 4,        // 2.0 hours (10:00-12:00)
   volumeSpikePct: 110,
   ahtInflationPct: 25,
   abandonmentRatePct: 18,
@@ -105,24 +105,27 @@ export function simulateOutageCarryover(
     const incomingBacklog = carryBacklog;
     const totalDemand = newArrivals + incomingBacklog;
 
-    // Physical throughput ceiling in 30 minutes
-    const capacityContacts = (availableAgents * INTERVAL_SECONDS * SURGE_MAX_UTILIZATION) / effectiveAhtSec;
+    const concurrency = r.concurrency && r.concurrency > 0 ? r.concurrency : 1;
+    const effAhtPerAgent = effectiveAhtSec / concurrency;
+
+    // Physical throughput ceiling in 30 minutes (accounting for channel concurrency)
+    const capacityContacts = (availableAgents * INTERVAL_SECONDS * SURGE_MAX_UTILIZATION) / effAhtPerAgent;
     const servedContacts = Math.min(totalDemand, capacityContacts);
     const excessUnserved = Math.max(0, totalDemand - servedContacts);
 
     const abandonedContacts = excessUnserved * abandFrac;
     const endingBacklog = Math.max(0, excessUnserved - abandonedContacts);
 
-    // 1. Naive memoryless Erlang C (ignores incoming backlog!)
-    const naiveErlangs = (newArrivals * effectiveAhtSec) / INTERVAL_SECONDS;
-    const naiveErlangSl = erlangCServiceLevel(naiveErlangs, availableAgents, effectiveAhtSec, inputs.waitSeconds);
+    // 1. Naive memoryless Erlang C (ignores incoming backlog)
+    const naiveErlangs = (newArrivals * effAhtPerAgent) / INTERVAL_SECONDS;
+    const naiveErlangSl = erlangCServiceLevel(naiveErlangs, availableAgents, effAhtPerAgent, inputs.waitSeconds);
 
     // 2. Carryover-adjusted effective SL (accounts for backlog occupying agents + abandoned contacts failing SL)
-    const effectiveErlangs = (totalDemand * effectiveAhtSec) / INTERVAL_SECONDS;
+    const effectiveErlangs = (totalDemand * effAhtPerAgent) / INTERVAL_SECONDS;
     let carryoverEffectiveSl = erlangCServiceLevel(
       effectiveErlangs,
       availableAgents,
-      effectiveAhtSec,
+      effAhtPerAgent,
       inputs.waitSeconds
     );
     // If backlog exists at start or end of interval, contacts queued behind backlog wait > threshold

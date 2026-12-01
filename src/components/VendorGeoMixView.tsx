@@ -7,12 +7,15 @@ import {
   evaluateGeoMix,
   findOptimalGeoMix,
 } from '../lib/geoMix';
+import { InfoTooltip } from './InfoTooltip';
 
 interface VendorGeoMixViewProps {
   records: RawIntervalRecord[];
   region: string;
   queue: string;
   date: string;
+  product: string;
+  channel: string;
 }
 
 export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
@@ -20,6 +23,8 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
   region,
   queue,
   date,
+  product,
+  channel,
 }) => {
   const [shares, setShares] = useState<Record<string, number>>({
     'us-austin': 25,
@@ -46,7 +51,6 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
     [records, shares, volumeMultiplierPct, bpoRampDragPct, targetSlPct, enforceContractBands]
   );
 
-  // Rebalance other sites proportionally when one site slider moves so total remains exactly 100%
   const handleShareChange = (changedId: string, nextValue: number) => {
     const clamped = Math.max(0, Math.min(100, nextValue));
     setShares((prev) => {
@@ -97,10 +101,10 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
         <div className="px-5 py-3.5 border-b border-[#E8EAED] flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-[15px] font-semibold text-[#202124]">
-              BPO Vendor &amp; Regional Geo-Mix Optimizer
+              Vendor &amp; Regional Geo-Mix Planner
             </h1>
             <p className="text-xs text-[#5F6368] mt-0.5">
-              Global 4-site routing model seeded from {region} · {queue} · {date} (4× global enterprise pool)
+              Compare how splitting support across 4 global hubs changes cost and speed for {product}, {channel}, {region} ({queue}, {date}).
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -110,7 +114,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1A73E8] hover:bg-[#1557B0] rounded-lg transition-colors whitespace-nowrap"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              Auto-Optimize Split
+              Find Lowest Cost Split
             </button>
             <button
               type="button"
@@ -143,13 +147,22 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
               }}
               className="px-3 py-2 text-xs font-medium text-[#3C4043] bg-white hover:bg-[#F8F9FA] border border-[#DADCE0] rounded-lg transition-colors whitespace-nowrap"
             >
-              Peak Surge + Ramp Drag
+              Busy Surge + New-Hire Slowdown
             </button>
           </div>
         </div>
 
         <div className="grid grid-cols-2 xl:grid-cols-4 divide-y xl:divide-y-0 divide-[#E8EAED]">
-          <div className="p-5 border-r border-[#E8EAED]">
+          <InfoTooltip
+            title="Total Daily Staffing Cost"
+            body={`Combined daily wages plus any contract band fees across all 4 global sites. Right now this split ${
+              summary.savingsVsSingleRegion >= 0
+                ? `saves $${formatNumber(summary.savingsVsSingleRegion)} per day compared to running 100% in-house.`
+                : `costs $${formatNumber(Math.abs(summary.savingsVsSingleRegion))} more than running 100% in-house.`
+            }`}
+            accentColor="#4285F4"
+            className="p-5 border-r border-[#E8EAED] hover:bg-[#F8F9FA]/70 transition-colors"
+          >
             <div className="text-xs text-[#5F6368]">Total Daily Staffing Cost</div>
             <div className="text-2xl font-semibold font-mono tabular-nums text-[#202124] mt-1.5">
               ${formatNumber(summary.totalDailyCost)}
@@ -161,34 +174,53 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
             >
               {summary.savingsVsSingleRegion >= 0 ? 'Saves ' : 'Adds '}$
               {formatNumber(Math.abs(summary.savingsVsSingleRegion))} (
-              {formatSigned(-summary.savingsPct, 1, '%')}) vs. single-hub
+              {formatSigned(-summary.savingsPct, 1, '%')}) vs. 100% in-house
             </div>
-          </div>
+          </InfoTooltip>
 
-          <div className="p-5 xl:border-r border-[#E8EAED]">
-            <div className="text-xs text-[#5F6368]">Blended Cost per Contact</div>
+          <InfoTooltip
+            title="Average Cost per Contact"
+            body={`True total cost to handle one customer contact across your 4 hubs, including pay rate, shrinkage, slower new-hire handle times, and any contract fees.`}
+            accentColor="#34A853"
+            className="p-5 xl:border-r border-[#E8EAED] hover:bg-[#F8F9FA]/70 transition-colors"
+          >
+            <div className="text-xs text-[#5F6368]">Average Cost per Contact</div>
             <div className="text-2xl font-semibold font-mono tabular-nums text-[#202124] mt-1.5">
               ${formatNumber(summary.blendedCostPerContact, 2)}
             </div>
             <div className="text-xs font-mono tabular-nums text-[#5F6368] mt-1">
-              Blended rate ${formatNumber(summary.blendedHourlyRate, 2)}/hr · {formatNumber(summary.totalContacts)} contacts
+              Avg rate ${formatNumber(summary.blendedHourlyRate, 2)}/hr, {formatNumber(summary.totalContacts)} contacts
             </div>
-          </div>
+          </InfoTooltip>
 
-          <div className="p-5 border-r border-[#E8EAED]">
-            <div className="text-xs text-[#5F6368]">Blended AHT · Peak Scheduled</div>
+          <InfoTooltip
+            title="Average Handle Time & Peak Staff"
+            body={`Weighted average time per contact (${formatNumber(summary.blendedAhtSec, 0)} seconds) and total scheduled agents needed at the busiest half-hour (${summary.peakTotalScheduledFte} people) to hit your ${targetSlPct}% speed target.`}
+            accentColor="#F9AB00"
+            className="p-5 border-r border-[#E8EAED] hover:bg-[#F8F9FA]/70 transition-colors"
+          >
+            <div className="text-xs text-[#5F6368]">Avg Handle Time / Peak Staff</div>
             <div className="text-2xl font-semibold font-mono tabular-nums text-[#202124] mt-1.5">
               {formatNumber(summary.blendedAhtSec, 0)}s
               <span className="text-[#DADCE0] mx-1.5">/</span>
-              <span>{summary.peakTotalScheduledFte} FTE</span>
+              <span>{summary.peakTotalScheduledFte} staff</span>
             </div>
             <div className="text-xs text-[#5F6368] mt-1">
-              Weighted SL {formatNumber(summary.blendedWeightedSl * 100, 1)}% (Target {targetSlPct}%)
+              Blended SL {formatNumber(summary.blendedWeightedSl * 100, 1)}% (Goal {targetSlPct}%)
             </div>
-          </div>
+          </InfoTooltip>
 
-          <div className="p-5">
-            <div className="text-xs text-[#5F6368]">Contractual Flex Compliance</div>
+          <InfoTooltip
+            title="Vendor Contract Guardrails"
+            body={
+              summary.bandBreachCount === 0
+                ? 'All 4 sites sit inside their agreed minimum and maximum volume shares, so you owe $0 in contract breach fees.'
+                : `${summary.bandBreachCount} site(s) are outside their agreed min-max contract volume band, triggering $${formatNumber(summary.totalBandPenaltyCost)} in daily fees.`
+            }
+            accentColor={summary.bandBreachCount > 0 ? '#EA4335' : '#34A853'}
+            className="p-5 hover:bg-[#F8F9FA]/70 transition-colors"
+          >
+            <div className="text-xs text-[#5F6368]">Contract Volume Rules</div>
             <div
               className={`text-2xl font-semibold font-mono tabular-nums mt-1.5 ${
                 summary.bandBreachCount > 0 ? 'text-[#C5221F]' : 'text-[#137333]'
@@ -196,14 +228,14 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
             >
               {summary.bandBreachCount === 0
                 ? '4/4 In-Band'
-                : `${summary.bandBreachCount} Breach${summary.bandBreachCount > 1 ? 'es' : ''}`}
+                : `${summary.bandBreachCount} Out of Band`}
             </div>
             <div className="text-xs font-mono tabular-nums text-[#5F6368] mt-1">
               {summary.totalBandPenaltyCost > 0
-                ? `+$${formatNumber(summary.totalBandPenaltyCost)} band breach fee`
-                : 'Zero contractual flex penalties'}
+                ? `+$${formatNumber(summary.totalBandPenaltyCost)} contract breach fee`
+                : 'No contract breach fees'}
             </div>
-          </div>
+          </InfoTooltip>
         </div>
       </section>
 
@@ -213,8 +245,8 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
         <section className="bg-white border border-[#DADCE0] rounded-xl p-5 space-y-5">
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-sm font-semibold text-[#202124]">Site volume allocation</h2>
-              <span className="text-xs font-mono tabular-nums text-[#5F6368]">Sum = 100%</span>
+              <h2 className="text-sm font-semibold text-[#202124]">Share of volume by hub</h2>
+              <span className="text-xs font-mono tabular-nums text-[#5F6368]">Total = 100%</span>
             </div>
             <div className="space-y-4">
               {DEFAULT_VENDOR_SITES.map((site) => {
@@ -251,10 +283,10 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
                     />
                     <div className="flex items-center justify-between text-[11px] text-[#5F6368] mt-0.5 font-mono tabular-nums">
                       <span>
-                        ${site.hourlyRate}/hr · {site.shrinkagePct}% shrink · {site.ahtMultiplier.toFixed(2)}× AHT
+                        ${site.hourlyRate}/hr, {site.shrinkagePct}% shrink, {site.ahtMultiplier.toFixed(2)}x AHT
                       </span>
                       <span>
-                        Band {site.minSharePct}–{site.maxSharePct}%
+                        Band {site.minSharePct}-{site.maxSharePct}%
                       </span>
                     </div>
                   </div>
@@ -264,12 +296,12 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
           </div>
 
           <div className="pt-4 border-t border-[#E8EAED] space-y-4">
-            <h3 className="text-xs font-semibold text-[#202124]">Global stress &amp; contract rules</h3>
+            <h3 className="text-xs font-semibold text-[#202124]">Stress tests &amp; contract rules</h3>
 
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
                 <label htmlFor="geo-vol" className="font-medium text-[#3C4043]">
-                  Global volume shock
+                  Global volume change
                 </label>
                 <span className="font-mono tabular-nums font-semibold text-[#1A73E8]">
                   {volumeMultiplierPct > 0 ? '+' : ''}
@@ -291,7 +323,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
                 <label htmlFor="geo-drag" className="font-medium text-[#3C4043]">
-                  BPO new-hire AHT ramp drag
+                  Vendor new-hire AHT slowdown
                 </label>
                 <span className="font-mono tabular-nums font-semibold text-[#B06000]">
                   +{bpoRampDragPct}%
@@ -312,7 +344,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
                 <label htmlFor="geo-sl" className="font-medium text-[#3C4043]">
-                  Required site SL target
+                  Speed goal (Service Level)
                 </label>
                 <span className="font-mono tabular-nums font-semibold text-[#202124]">{targetSlPct}%</span>
               </div>
@@ -330,7 +362,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
 
             <label className="flex items-center justify-between gap-3 pt-1 cursor-pointer">
               <span className="text-xs font-medium text-[#3C4043]">
-                Enforce contractual flex-band penalties
+                Charge fees when outside min-max volume bands
               </span>
               <input
                 type="checkbox"
@@ -348,13 +380,13 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
           <section className="bg-white border border-[#DADCE0] rounded-xl p-5 space-y-5">
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
-                <h2 className="text-sm font-semibold text-[#202124]">Global volume share distribution</h2>
+                <h2 className="text-sm font-semibold text-[#202124]">Global volume split across 4 sites</h2>
                 <span className="text-xs text-[#5F6368]">
                   In-house{' '}
                   <strong className="font-mono text-[#202124]">
                     {formatNumber((shares['us-austin'] ?? 0) + (shares['emea-dublin'] ?? 0), 0)}%
-                  </strong>{' '}
-                  · BPO Partners{' '}
+                  </strong>
+                  , Vendor Partners{' '}
                   <strong className="font-mono text-[#202124]">
                     {formatNumber((shares['bpo-manila'] ?? 0) + (shares['bpo-hyderabad'] ?? 0), 0)}%
                   </strong>
@@ -364,14 +396,21 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
               <div className="h-9 w-full rounded-lg overflow-hidden flex border border-[#DADCE0]">
                 {summary.sites.map((row) =>
                   row.sharePct > 0 ? (
-                    <div
+                    <InfoTooltip
                       key={row.site.id}
-                      style={{ width: `${row.sharePct}%`, backgroundColor: row.site.color }}
-                      className="h-full flex items-center justify-center text-xs font-mono font-semibold text-white transition-all duration-200 overflow-hidden px-1"
-                      title={`${row.site.name}: ${formatNumber(row.sharePct, 0)}%`}
+                      title={`${row.site.name} (${row.site.location}) - ${formatNumber(row.sharePct, 0)}% Share`}
+                      body={`Handles ${formatNumber(row.allocatedContacts, 0)} contacts at $${formatNumber(row.costPerContact, 2)} each (${row.peakRequiredScheduled} peak staff). Contract band is ${row.site.minSharePct}%-${row.site.maxSharePct}% (${row.bandStatus}).`}
+                      accentColor={row.site.color}
+                      style={{ width: `${row.sharePct}%` }}
+                      className="h-full transition-all duration-200"
                     >
-                      {row.sharePct >= 9 ? `${Math.round(row.sharePct)}%` : ''}
-                    </div>
+                      <div
+                        style={{ backgroundColor: row.site.color }}
+                        className="w-full h-full flex items-center justify-center text-xs font-mono font-semibold text-white overflow-hidden px-1 cursor-help"
+                      >
+                        {row.sharePct >= 9 ? `${Math.round(row.sharePct)}%` : ''}
+                      </div>
+                    </InfoTooltip>
                   ) : null
                 )}
               </div>
@@ -395,16 +434,22 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
             <div className="pt-4 border-t border-[#E8EAED]">
               <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
                 <h3 className="text-sm font-semibold text-[#202124]">
-                  Effective cost per contact (incl. shrinkage, AHT drag &amp; band fees)
+                  True cost per contact by site (hover any bar for details)
                 </h3>
-                <span className="text-xs text-[#5F6368]">Lower is more cost-efficient</span>
+                <span className="text-xs text-[#5F6368]">Lower bar = more cost-efficient</span>
               </div>
 
               <div className="space-y-3">
                 {summary.sites.map((row) => {
                   const pct = (row.costPerContact / maxCostPerContact) * 100;
                   return (
-                    <div key={row.site.id} className="grid grid-cols-[150px_1fr_80px] items-center gap-3 text-xs">
+                    <InfoTooltip
+                      key={row.site.id}
+                      title={`${row.site.name} - $${formatNumber(row.costPerContact, 2)} per contact`}
+                      body={`Wage is $${row.site.hourlyRate}/hr with ${row.site.shrinkagePct}% shrinkage and ${formatNumber(row.effectiveAhtSec, 0)}s avg handle time. Total site spend is $${formatNumber(row.totalSiteCost, 0)}/day.`}
+                      accentColor={row.site.color}
+                      className="grid grid-cols-[150px_1fr_80px] items-center gap-3 text-xs rounded-md py-0.5 px-1 -mx-1 hover:bg-[#F8F9FA] cursor-help"
+                    >
                       <div className="truncate font-medium text-[#202124]">
                         {row.site.name}{' '}
                         <span className="text-[#5F6368] font-normal">({row.site.location.split(',')[0]})</span>
@@ -421,7 +466,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
                       <div className="text-right font-mono tabular-nums font-semibold text-[#202124]">
                         ${formatNumber(row.costPerContact, 2)}
                       </div>
-                    </div>
+                    </InfoTooltip>
                   );
                 })}
               </div>
@@ -429,40 +474,45 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
           </section>
 
           {/* Dynamic Executive Trade-Off Brief */}
-          <section
-            className={`border rounded-xl p-4 flex items-start gap-3 text-xs leading-relaxed ${
-              summary.bandBreachCount > 0
-                ? 'bg-[#FCE8E6]/60 border-[#F4C7C3] text-[#7A1C16]'
-                : 'bg-[#E6F4EA]/60 border-[#CEEAD6] text-[#135327]'
-            }`}
+          <InfoTooltip
+            title="Plain-English Summary"
+            body="Summarizes whether your current hub split follows vendor contract rules and how much money it saves or adds vs. an all in-house setup."
+            accentColor={summary.bandBreachCount > 0 ? '#EA4335' : '#34A853'}
           >
-            {summary.bandBreachCount > 0 ? (
-              <AlertTriangle className="w-4 h-4 text-[#C5221F] shrink-0 mt-0.5" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 text-[#137333] shrink-0 mt-0.5" aria-hidden="true" />
-            )}
-            <div>
-              <strong className="font-semibold">
-                {summary.bandBreachCount > 0
-                  ? `Contractual flex-band alert (${summary.bandBreachCount} site${summary.bandBreachCount > 1 ? 's' : ''} out of band).`
-                  : 'Allocation meets all contractual volume bands and site SLA targets.'}
-              </strong>{' '}
-              At {bpoRampDragPct > 0 ? `+${bpoRampDragPct}% BPO AHT ramp drag` : 'steady-state BPO proficiency'},
-              this geo-mix achieves a blended cost of{' '}
-              <span className="font-mono font-semibold">${formatNumber(summary.blendedCostPerContact, 2)}/contact</span>{' '}
-              and{' '}
-              {summary.savingsVsSingleRegion >= 0
-                ? `saves $${formatNumber(summary.savingsVsSingleRegion)}/day (${formatNumber(summary.savingsPct, 1)}%)`
-                : `costs $${formatNumber(Math.abs(summary.savingsVsSingleRegion))}/day more`}{' '}
-              compared to staffing 100% in a single in-house regional hub. Use{' '}
-              <strong>Auto-Optimize Split</strong> to compute the minimum-cost compliant routing point.
-            </div>
-          </section>
+            <section
+              className={`border rounded-xl p-4 flex items-start gap-3 text-xs leading-relaxed ${
+                summary.bandBreachCount > 0
+                  ? 'bg-[#FCE8E6]/60 border-[#F4C7C3] text-[#7A1C16]'
+                  : 'bg-[#E6F4EA]/60 border-[#CEEAD6] text-[#135327]'
+              }`}
+            >
+              {summary.bandBreachCount > 0 ? (
+                <AlertTriangle className="w-4 h-4 text-[#C5221F] shrink-0 mt-0.5" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 text-[#137333] shrink-0 mt-0.5" aria-hidden="true" />
+              )}
+              <div>
+                <strong className="font-semibold">
+                  {summary.bandBreachCount > 0
+                    ? `Contract alert: ${summary.bandBreachCount} site${summary.bandBreachCount > 1 ? 's are' : ' is'} outside agreed volume limits.`
+                    : 'This split follows all contract limits and meets your speed goal.'}
+                </strong>{' '}
+                With {bpoRampDragPct > 0 ? `+${bpoRampDragPct}% new-hire vendor slowdown` : 'steady vendor speed'},
+                your blended cost is{' '}
+                <span className="font-mono font-semibold">${formatNumber(summary.blendedCostPerContact, 2)} per contact</span>{' '}
+                and it{' '}
+                {summary.savingsVsSingleRegion >= 0
+                  ? `saves $${formatNumber(summary.savingsVsSingleRegion)}/day (${formatNumber(summary.savingsPct, 1)}%)`
+                  : `costs $${formatNumber(Math.abs(summary.savingsVsSingleRegion))}/day more`}{' '}
+                versus staffing 100% in-house. Click <strong>Find Lowest Cost Split</strong> to pick the cheapest compliant mix.
+              </div>
+            </section>
+          </InfoTooltip>
 
           {/* Site-by-Site Operational Matrix */}
           <section className="bg-white border border-[#DADCE0] rounded-xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-[#E8EAED]">
-              <h2 className="text-sm font-semibold text-[#202124]">Site-level staffing &amp; economics ledger</h2>
+              <h2 className="text-sm font-semibold text-[#202124]">Site-by-site staffing and cost breakdown</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs border-collapse">
@@ -471,8 +521,8 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
                     <th className="py-2.5 px-3 text-left font-medium">Site</th>
                     <th className="py-2.5 px-3 text-right font-medium">Share</th>
                     <th className="py-2.5 px-3 text-right font-medium">Contacts</th>
-                    <th className="py-2.5 px-3 text-right font-medium">Eff. AHT</th>
-                    <th className="py-2.5 px-3 text-right font-medium">Peak Avail.</th>
+                    <th className="py-2.5 px-3 text-right font-medium">Avg Handle</th>
+                    <th className="py-2.5 px-3 text-right font-medium">Peak Live</th>
                     <th className="py-2.5 px-3 text-right font-medium">Peak Sched.</th>
                     <th className="py-2.5 px-3 text-right font-medium">Cost/Contact</th>
                     <th className="py-2.5 px-3 text-right font-medium">Daily Cost</th>
@@ -485,7 +535,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
                       <td className="py-2.5 px-3 text-left font-sans">
                         <div className="font-semibold text-[#202124]">{row.site.name}</div>
                         <div className="text-[11px] text-[#5F6368]">
-                          {row.site.location} · {row.site.tier}
+                          {row.site.location}, {row.site.tier}
                         </div>
                       </td>
                       <td className="py-2.5 px-3 text-right font-semibold text-[#202124]">
@@ -518,7 +568,7 @@ export const VendorGeoMixView: React.FC<VendorGeoMixViewProps> = ({
                           {row.bandStatus}
                         </span>
                         <span className="text-[11px] text-[#5F6368] ml-1.5 font-mono">
-                          ({row.site.minSharePct}–{row.site.maxSharePct}%)
+                          ({row.site.minSharePct}-{row.site.maxSharePct}%)
                         </span>
                       </td>
                     </tr>

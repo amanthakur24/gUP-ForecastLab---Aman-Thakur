@@ -8,10 +8,14 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 
-export type WorkspaceTab = 'readme' | 'simulator' | 'geomix' | 'outage' | 'frontier' | 'audit';
+export type WorkspaceTab = 'readme' | 'simulator' | 'geomix' | 'outage' | 'frontier' | 'audit' | 'guide';
 
 interface ExecutiveSummaryViewProps {
-  totalRecords: number;
+  baseRecords: number;
+  totalGranularSlices: number;
+  dayCount: number;
+  firstDate: string;
+  latestDate: string;
   onNavigateTab: (tab: WorkspaceTab) => void;
 }
 
@@ -36,87 +40,91 @@ const TAB_GUIDES: TabGuideItem[] = [
     textHex: '#1A73E8',
     icon: <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />,
     businessContext:
-      'Translates sudden product launch volume shocks, handle-time regressions, and absenteeism into interval-level queue performance and straight-time labor exposure.',
+      'Shows how sudden contact surges, slower handle times, or staff absences affect wait times, agent burnout, and daily labor spend across Google products and contact channels.',
     howToUse:
-      'Choose Region, Queue, and Date (or click "Jump to incident day"). Adjust Demand, AHT, Staffing, Shrinkage, or Occupancy sliders—or test presets—then hover charts to inspect synchronized 30-minute intervals.',
+      'Pick a Product, Contact Channel, Region, Queue, and Date. Move the sliders or click a preset like Launch shock, then hover over any KPI tile, mix bar, or chart point for a quick plain-English explanation.',
     questionsAnswered: [
-      'If launch volume spikes +30% and AHT rises +12%, which exact 30-minute intervals breach SLA?',
-      'Is our staffing gap driven by Service Level targets or by hitting the 85% agent occupancy ceiling?',
-      'How many additional available agents and straight-time labor dollars are needed to close the peak shortfall?',
+      'If a launch lifts volume +30% and handle time +12%, which exact 30-minute windows miss our speed goal?',
+      'How do Live Chat (2.2x multi-tasking) and In-App Support (1.8x) reduce staffing needs vs. Phone (1.0x)?',
+      'How many extra live agents and budget dollars are needed to fix our peak gap?',
     ],
   },
   {
     tab: 'geomix',
     number: '02',
-    name: 'Vendor Geo-Mix Optimizer',
+    name: 'Vendor Geo-Mix',
     accentHex: '#34A853',
     textHex: '#137333',
     icon: <Globe2 className="w-4 h-4" aria-hidden="true" />,
     businessContext:
-      'Models global support routing across US (Austin), EMEA (Dublin), and BPO partners (Manila, Hyderabad) where lower hourly rates trade off against higher shrinkage, slower AHT proficiency, and contractual volume bands.',
+      'Compares splitting support volume across 4 global hubs (Austin, Dublin, Manila, and Hyderabad) while balancing hourly wages, shrinkage, new-hire speed, and vendor contract volume limits.',
     howToUse:
-      'Adjust volume share sliders across the 4 global hubs, toggle contractual flex-band enforcement, simulate BPO ramp AHT drag, or click "Auto-Optimize Split" to solve for minimum compliant daily cost.',
+      'Drag the 4 hub sliders, test a vendor new-hire slowdown, or click "Find Lowest Cost Split" to see the cheapest mix that still obeys every contract limit. Hover any tile or bar for instant details.',
     questionsAnswered: [
-      'How should volume be split across Austin, Dublin, Manila, and Hyderabad to minimize cost while meeting SLA?',
-      'At what level of BPO AHT drag does shifting volume offshore stop saving money per contact?',
-      'Which vendor contracts breach minimum/maximum flex bands during a +35% seasonal surge?',
+      'What split across Austin, Dublin, Manila, and Hyderabad gives the lowest daily cost while meeting SLA?',
+      'When do slower handle times at an offshore vendor erase the hourly wage savings?',
+      'Which vendor sites break their agreed min-max volume bands during a +35% seasonal surge?',
     ],
   },
   {
     tab: 'outage',
     number: '03',
-    name: 'Outage & Backlog Recovery',
+    name: 'Outage Recovery',
     accentHex: '#EA4335',
     textHex: '#C5221F',
     icon: <Flame className="w-4 h-4" aria-hidden="true" />,
     businessContext:
-      'Fixes standard Erlang C’s biggest blind spot—resetting queues every 30 minutes—by carrying unserved outage demand forward across intervals alongside caller abandonment and emergency response playbooks.',
+      'Fixes a common blind spot in standard staffing formulas by carrying unanswered outage contacts forward into later half-hours, showing how long the backlog takes to clear.',
     howToUse:
-      'Configure Outage Start Time, Duration, Spike %, and Caller Abandonment Rate. Then test Overtime Extra Agents, Mobilization Lag, and Status Banner Deflection % to see the recovery time snap earlier.',
+      'Set the outage start time, length, and contact surge. Then add Emergency Overtime agents or a Status Banner deflection percentage to watch the queue clear hours earlier.',
     questionsAnswered: [
-      'If a 2-hour technical outage hits at 10:00 AM, how many hours after resolution until the backlog fully clears?',
-      'How much hidden SLA risk does memoryless Erlang C miss during post-outage queue hangover?',
-      'Does mobilizing +6 overtime agents 30 minutes faster beat a 25% status-banner deflection campaign?',
+      'If a 2-hour outage hits at 10:00 AM, what exact time does the waiting backlog finally drop to zero?',
+      'How much hidden SLA risk do standard formulas miss after an outage ends?',
+      'Does bringing overtime agents online 30 minutes faster beat a 25% status-banner deflection?',
     ],
   },
   {
     tab: 'frontier',
     number: '04',
-    name: 'Cost–SLA Trade-Off Frontier',
+    name: 'Cost-SLA Frontier',
     accentHex: '#F9AB00',
     textHex: '#B06000',
     icon: <Scale className="w-4 h-4" aria-hidden="true" />,
     businessContext:
-      'Equips WFM leads for Finance budget reviews by sweeping staffing from −30% to +30% and summing straight-time labor, overtime premiums, contractual SLA breach penalties, and indirect re-contact friction.',
+      'Helps operations and finance leaders agree on staffing budgets by testing 21 staffing levels (-30% to +30%) and adding up wages, overtime, SLA miss penalties, and callback friction.',
     howToUse:
-      'Set Demand Stress, Overtime Multiplier, and Contractual SLA Penalty ($/pp). Click any operating point on the frontier chart or drag the staffing cursor to compare Finance Cut vs. Economic Optimum.',
+      'Set extra demand stress, overtime rate, and SLA penalty per missed point. Hover or click anywhere on the U-shaped cost curve to compare a Finance -9% cut against the lowest-cost sweet spot.',
     questionsAnswered: [
-      'Finance wants a 9% vendor spend cut—where is the exact knee of the curve where labor savings trigger steeper SLA penalties?',
-      'What is the marginal dollar cost per +1 percentage point of Service Level at our current schedule?',
-      'Under a +20% demand surge, is paying 1.5× overtime cheaper than absorbing contractual SLA fee-at-risk penalties?',
+      'If Finance asks for a 9% vendor cut, where do SLA penalties wipe out the wage savings?',
+      'How much extra labor spend does it cost to gain +1 more percentage point of Service Level?',
+      'During a busy surge, is paying 1.5x overtime cheaper than paying contractual SLA miss fees?',
     ],
   },
   {
     tab: 'audit',
     number: '05',
-    name: 'Model & Forecast Audit',
+    name: 'Model Audit',
     accentHex: '#5F6368',
     textHex: '#3C4043',
     icon: <BarChart3 className="w-4 h-4" aria-hidden="true" />,
     businessContext:
-      'Provides transparent mathematical governance—auditing historical Forecast vs. Actual accuracy (WAPE and signed Bias %) and documenting every Erlang formula and prototype caveat.',
+      'Checks how close the daily forecast was to actual volume (using WAPE and Bias %) and lists every formula and scope boundary openly.',
     howToUse:
-      'Review interval-by-interval Forecast vs. Actual variance for the selected Region/Queue/Date, jump to Technical Incident days (Aug 10–15), and inspect the exact recursive Erlang C equations.',
+      'Review the half-hour Forecast vs. Actual table for any Product, Channel, Region, and Date, jump to an incident day, and inspect the exact Erlang C equations.',
     questionsAnswered: [
-      'Is our baseline forecast systematically over- or under-predicting this queue (signed Bias % vs. WAPE)?',
-      'Why does the engine use a recursive Erlang B intermediate instead of standard factorial loops?',
-      'Where do single-skill Erlang C assumptions end and production multi-skill simulation begin?',
+      'Did our baseline forecast over-predict or under-predict actual customer contacts?',
+      'How does channel multi-tasking (concurrency) adjust workload inside the Erlang C engine?',
+      'Where do single-skill Erlang C formulas stop and full production simulations take over?',
     ],
   },
 ];
 
 export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
-  totalRecords,
+  baseRecords,
+  totalGranularSlices,
+  dayCount,
+  firstDate,
+  latestDate,
   onNavigateTab,
 }) => {
   return (
@@ -133,26 +141,27 @@ export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
         <div className="p-6 lg:p-8">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#5F6368] mb-3">
             <span className="font-semibold text-[#202124]">Author: Aman Thakur</span>
-            <span aria-hidden="true">·</span>
-            <span>Workforce Management &amp; Capacity Planning Decision Lab</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums">{totalRecords.toLocaleString('en-US')} synthetic records</span>
-            <span aria-hidden="true">·</span>
+            <span aria-hidden="true">|</span>
+            <span>Workforce Planning Decision Lab</span>
+            <span aria-hidden="true">|</span>
+            <span className="font-mono tabular-nums">
+              {totalGranularSlices.toLocaleString('en-US')} product-channel slices ({firstDate} to {latestDate})
+            </span>
+            <span aria-hidden="true">|</span>
             <span>Independent portfolio demo (not affiliated with Google)</span>
           </div>
 
           <h1 className="text-2xl lg:text-[28px] font-bold tracking-tight text-[#202124] max-w-3xl [text-wrap:balance]">
-            Executive Summary &amp; Operational ReadMe
+            Executive Summary &amp; Quick Guide
           </h1>
 
           <p className="mt-3 text-[15px] leading-relaxed text-[#5F6368] max-w-4xl">
-            <strong className="font-semibold text-[#202124]">SupportOps Decision Lab</strong> is an
-            interactive capacity-planning workbench inspired by global support forecasting teams
-            (such as Google&apos;s gUP organization operating 150+ demand and vendor staffing models
-            across US, Ireland, and APAC hubs). It turns demand shocks, multi-site vendor rate
-            cards, outage backlog hangovers, and SLA penalty trade-offs into live executive
-            decisions—entirely in the browser using transparent queueing mathematics and synthetic
-            data.
+            <strong className="font-semibold text-[#202124]">SupportOps Decision Lab</strong> is a
+            live staffing and capacity simulator inspired by global support teams (like Google&apos;s
+            gUP organization running 150+ demand and vendor staffing models across the US, Ireland,
+            and APAC). It turns volume spikes, multi-product contact channels, global vendor splits,
+            outage backlogs, and budget cuts into clear decisions in seconds. Hover over any KPI
+            tile, chart, or bar across the tabs to get an instant plain-English explanation.
           </p>
 
           {/* Direct Tab Launcher Strip */}
@@ -201,13 +210,13 @@ export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
         <div className="px-6 py-4 border-b border-[#E8EAED] flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h2 className="text-base font-semibold text-[#202124]">
-              01. Dashboard Modules, Usage Guide &amp; Executive Questions Answered
+              01. What Each Tab Does &amp; Questions It Answers
             </h2>
             <p className="text-xs text-[#5F6368] mt-0.5">
-              Each workspace addresses a core recurring question faced by global WFM leads and vendor operations managers.
+              Every tab is built around a real decision that workforce managers and vendor leads face every week.
             </p>
           </div>
-          <span className="text-xs text-[#5F6368]">Click any module to launch</span>
+          <span className="text-xs text-[#5F6368]">Click any tab to launch</span>
         </div>
 
         <div className="divide-y divide-[#E8EAED]">
@@ -239,13 +248,13 @@ export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-[#202124] mb-1.5">How to use this tab</div>
+                <div className="text-xs font-semibold text-[#202124] mb-1.5">How to use it</div>
                 <p className="text-xs text-[#5F6368] leading-relaxed">{item.howToUse}</p>
               </div>
 
               <div>
                 <div className="text-xs font-semibold text-[#202124] mb-1.5">
-                  Key stakeholder questions answered
+                  Business questions answered
                 </div>
                 <ul className="space-y-1.5 text-xs text-[#3C4043] leading-relaxed list-disc pl-4">
                   {item.questionsAnswered.map((q) => (
@@ -258,46 +267,45 @@ export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
         </div>
       </section>
 
-      {/* Section 2: Technical Summary — Models, Data Used & Assumptions */}
+      {/* Section 2: Technical Summary - Models, Data Used & Assumptions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Models */}
         <section className="bg-white border border-[#DADCE0] rounded-xl p-6 flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="w-2 h-2 rounded-full bg-[#4285F4]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#202124]">02. Analytical Models Under the Hood</h2>
+              <h2 className="text-sm font-semibold text-[#202124]">02. Models Under the Hood</h2>
             </div>
             <dl className="space-y-3 text-xs leading-relaxed">
               <div>
-                <dt className="font-semibold text-[#202124]">Recursive Erlang B → Erlang C Engine</dt>
+                <dt className="font-semibold text-[#202124]">Concurrency-Aware Erlang C Engine</dt>
                 <dd className="text-[#5F6368] mt-0.5">
-                  Computes interval offered load <span className="font-mono text-[#202124]">A = (V·H)/1800</span>,
-                  wait probability via numerically stable recursion (eliminating factorial overflow at
-                  high loads), Modeled SL, ASA, and dual-constraint staffing (SL target + max occupancy cap).
+                  Turns contacts, handle time, and channel multi-tasking into workload{' '}
+                  <span className="font-mono text-[#202124]">A = (V * (H/C)) / 1800</span>, then
+                  calculates wait time, Service Level, and required agents using a stable recursive
+                  formula that never overflows at high volume.
                 </dd>
               </div>
               <div>
-                <dt className="font-semibold text-[#202124]">Constrained Geo-Mix Simplex Solver</dt>
+                <dt className="font-semibold text-[#202124]">4-Hub Geo-Mix Solver</dt>
                 <dd className="text-[#5F6368] mt-0.5">
-                  Evaluates 4 global sites simultaneously across all 16 intervals, compounding
-                  hourly rates, site-specific shrinkage, AHT proficiency multipliers, and contractual
-                  volume share bands to solve for minimum compliant daily cost.
+                  Tests routing splits across Austin, Dublin, Manila, and Hyderabad across all 16
+                  half-hours, factoring in hourly pay, shrinkage, new-hire handle time slowdown, and
+                  contract volume bands.
                 </dd>
               </div>
               <div>
-                <dt className="font-semibold text-[#202124]">Discrete-Time Backlog Carryover Model</dt>
+                <dt className="font-semibold text-[#202124]">Outage Backlog Carryover Model</dt>
                 <dd className="text-[#5F6368] mt-0.5">
-                  Tracks unserved outage demand <span className="font-mono text-[#202124]">B(t)</span>{' '}
-                  spilling into <span className="font-mono text-[#202124]">t+1</span> after surge throughput
-                  caps and configurable abandonment, exposing post-outage recovery lag versus naive Erlang C.
+                  Rolls unanswered outage contacts into the next 30-minute window after subtracting
+                  abandonments, revealing real recovery times that standard Erlang C hides.
                 </dd>
               </div>
               <div>
-                <dt className="font-semibold text-[#202124]">Parametric Cost–SLA Frontier Sweep</dt>
+                <dt className="font-semibold text-[#202124]">Cost-SLA Trade-Off Sweep</dt>
                 <dd className="text-[#5F6368] mt-0.5">
-                  Sweeps staffing across 21 operating points (−30% to +30%) to identify the exact economic
-                  minimum combining straight-time labor, overtime premiums, progressive SLA penalties, and
-                  indirect re-contact friction.
+                  Evaluates 21 staffing options (-30% to +30%) to pinpoint the exact lowest total
+                  cost combining regular pay, overtime, SLA penalties, and repeat-contact friction.
                 </dd>
               </div>
             </dl>
@@ -309,47 +317,52 @@ export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="w-2 h-2 rounded-full bg-[#34A853]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#202124]">03. Synthetic Dataset Architecture</h2>
+              <h2 className="text-sm font-semibold text-[#202124]">03. Synthetic Data Coverage</h2>
             </div>
             <div className="space-y-3 text-xs leading-relaxed text-[#5F6368]">
               <p>
-                All scenarios are powered by a deterministic, lossless synthetic dataset stored locally
-                in compact columnar format (<span className="font-mono text-[#202124]">262 KB</span>):
+                Every tab uses a clean synthetic dataset updated through{' '}
+                <span className="font-mono font-semibold text-[#202124]">{latestDate}</span> covering
+                4 Google products and 4 support channels:
               </p>
               <div className="border-t border-b border-[#E8EAED] py-3 grid grid-cols-2 gap-y-2.5 gap-x-4 font-mono tabular-nums text-[12px]">
                 <div>
-                  <div className="font-sans text-[11px] text-[#5F6368]">Total Records</div>
-                  <div className="font-semibold text-[#202124]">{totalRecords.toLocaleString('en-US')}</div>
+                  <div className="font-sans text-[11px] text-[#5F6368]">Granular Slices</div>
+                  <div className="font-semibold text-[#202124]">
+                    {totalGranularSlices.toLocaleString('en-US')}
+                  </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#5F6368]">Date Horizon</div>
-                  <div className="font-semibold text-[#202124]">112 days</div>
+                  <div className="font-sans text-[11px] text-[#5F6368]">Base Rows / Days</div>
+                  <div className="font-semibold text-[#202124]">
+                    {baseRecords.toLocaleString('en-US')} / {dayCount}d
+                  </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#5F6368]">Regions</div>
-                  <div className="font-semibold text-[#202124]">EMEA · APAC · AMER</div>
+                  <div className="font-sans text-[11px] text-[#5F6368]">4 Google Products</div>
+                  <div className="font-semibold text-[#202124] font-sans text-[11px]">
+                    Workspace, Cloud, Ads, Play &amp; Pixel
+                  </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#5F6368]">Queues</div>
-                  <div className="font-semibold text-[#202124]">3 voice queues</div>
+                  <div className="font-sans text-[11px] text-[#5F6368]">4 Contact Channels</div>
+                  <div className="font-semibold text-[#202124] font-sans text-[11px]">
+                    Phone, Chat, Email, In-App
+                  </div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#5F6368]">Granularity</div>
-                  <div className="font-semibold text-[#202124]">16 × 30-min (08–16)</div>
+                  <div className="font-sans text-[11px] text-[#5F6368]">Regions &amp; Queues</div>
+                  <div className="font-semibold text-[#202124]">3 regions, 3 queues</div>
                 </div>
                 <div>
-                  <div className="font-sans text-[11px] text-[#5F6368]">Incident Window</div>
-                  <div className="font-semibold text-[#C5221F]">Aug 10–15, 2026</div>
+                  <div className="font-sans text-[11px] text-[#5F6368]">Incident Windows</div>
+                  <div className="font-semibold text-[#C5221F]">Aug 10-15, Nov 18-20</div>
                 </div>
               </div>
               <p>
-                Each record includes <span className="font-mono text-[#202124]">forecast_contacts</span>,{' '}
-                <span className="font-mono text-[#202124]">actual_contacts</span>,{' '}
-                <span className="font-mono text-[#202124]">aht_seconds</span>,{' '}
-                <span className="font-mono text-[#202124]">scheduled_agents</span>,{' '}
-                <span className="font-mono text-[#202124]">shrinkage</span>, regional hourly cost
-                ($32–$48/hr), and day classification. Multi-vendor rate cards and SLA fee-at-risk tiers are
-                synthetic operational parameters for executive simulation.
+                Each product has realistic channel mix, handle time, and skill cost differences.
+                Live Chat (2.2x), In-App Support (1.8x), Email (1.35x), and Phone (1.0x) adjust
+                agent throughput automatically across all tabs.
               </p>
             </div>
           </div>
@@ -360,31 +373,32 @@ export const ExecutiveSummaryView: React.FC<ExecutiveSummaryViewProps> = ({
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="w-2 h-2 rounded-full bg-[#EA4335]" aria-hidden="true" />
-              <h2 className="text-sm font-semibold text-[#202124]">04. Key Assumptions &amp; Scope Boundaries</h2>
+              <h2 className="text-sm font-semibold text-[#202124]">04. Key Assumptions</h2>
             </div>
             <ul className="space-y-2.5 text-xs text-[#5F6368] leading-relaxed list-disc pl-4">
               <li>
-                <strong className="text-[#202124]">Single-skill FCFS voice baseline:</strong> Core
-                Erlang C assumes Poisson arrivals, exponential service times, and zero abandonment
-                (explicitly relaxed in the <em>Outage Recovery</em> tab).
+                <strong className="text-[#202124]">Queue math scope:</strong> Core Erlang C assumes
+                steady arrivals and zero callers hanging up. The Outage Recovery tab relaxes this by
+                adding carryover backlog and abandonment.
               </li>
               <li>
-                <strong className="text-[#202124]">Shrinkage conversion:</strong> Available agents are
-                modeled as <span className="font-mono text-[#202124]">floor(scheduled × (1 − shrinkage))</span>;
-                real schedules also enforce shift-block lengths, breaks, and labor laws.
+                <strong className="text-[#202124]">Channel concurrency:</strong> Multi-tasking
+                channels divide effective handle time per agent by channel concurrency (for example,
+                2.2x for Live Chat) to reflect parallel sessions.
               </li>
               <li>
-                <strong className="text-[#202124]">Modeled SL vs. observed SLA:</strong> Outputs represent
-                theoretical directional queue outcomes, not audited production SLAs or causal impact estimates.
+                <strong className="text-[#202124]">Shrinkage rule:</strong> Live agents equal{' '}
+                <span className="font-mono text-[#202124]">floor(scheduled * (1 - shrinkage))</span>.
+                Real rosters also enforce break rules and full shift lengths.
               </li>
               <li>
-                <strong className="text-[#202124]">Synthetic financials:</strong> Hourly vendor rate cards
-                (Austin $54, Dublin $44, Manila $24, Hyderabad $21), 1.5× overtime premiums, and contractual
-                SLA penalties are illustrative proxies—no proprietary Google financial or operational data is used.
+                <strong className="text-[#202124]">Illustrative dollars:</strong> Regional wages
+                ($32-$48/hr), vendor site rates ($21-$54/hr), 1.5x overtime, and SLA penalties are
+                synthetic numbers for demo use only, with zero proprietary Google data.
               </li>
               <li>
-                <strong className="text-[#202124]">Zero-backend portability:</strong> All solvers run
-                deterministically client-side in TypeScript with CSV export for stakeholder handoff.
+                <strong className="text-[#202124]">Runs in your browser:</strong> All calculations
+                happen live client-side with instant CSV export for sharing scenarios.
               </li>
             </ul>
           </div>

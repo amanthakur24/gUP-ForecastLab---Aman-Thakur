@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { CalculatedInterval } from '../lib/erlang';
 import { formatNumber, formatSigned } from '../lib/erlang';
+import { FloatingChartTip, InfoTooltip } from './InfoTooltip';
 
 interface ChartsProps {
   baseline: CalculatedInterval[];
@@ -42,10 +43,13 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
   activeIndex,
   onHoverIndex,
 }) => {
+  const [hoverChart, setHoverChart] = useState<'sl' | 'load' | null>(null);
+  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
+
   if (scenario.length === 0) {
     return (
       <div className="border border-[#DADCE0] bg-white rounded-xl p-6 text-sm text-[#5F6368]">
-        No interval records found for the selected region, queue, and date.
+        No interval records found for the selected filters.
       </div>
     );
   }
@@ -68,16 +72,27 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
   const activeBase = activeIndex !== null ? baseline[activeIndex] : null;
   const activeScen = activeIndex !== null ? scenario[activeIndex] : null;
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const relX = ((e.clientX - rect.left) / rect.width) * W;
-    if (relX < PAD.left - 8 || relX > W - PAD.right + 8) {
-      onHoverIndex(null);
-      return;
-    }
-    const ratio = (relX - PAD.left) / PLOT_W;
-    const idx = Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
-    onHoverIndex(idx);
+  const makeMouseMove =
+    (chart: 'sl' | 'load') => (e: React.MouseEvent<SVGSVGElement>) => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const relX = ((e.clientX - rect.left) / rect.width) * W;
+      if (relX < PAD.left - 8 || relX > W - PAD.right + 8) {
+        onHoverIndex(null);
+        setHoverChart(null);
+        setMousePos(null);
+        return;
+      }
+      const ratio = (relX - PAD.left) / PLOT_W;
+      const idx = Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
+      onHoverIndex(idx);
+      setHoverChart(chart);
+      setMousePos({ x: e.clientX, y: e.clientY });
+    };
+
+  const handleMouseLeave = () => {
+    onHoverIndex(null);
+    setHoverChart(null);
+    setMousePos(null);
   };
 
   return (
@@ -85,7 +100,15 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
       {/* Chart 1: Service Level by Interval */}
       <section className="border border-[#DADCE0] bg-white rounded-xl p-5 flex flex-col">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
-          <h2 className="text-[15px] font-semibold text-[#202124]">Service level by interval</h2>
+          <InfoTooltip
+            title="Service Level by Time Slot"
+            body="Shows the percent of customer contacts answered within your target wait time for every 30-minute window. Points inside the light red zone miss the SLA goal."
+            accentColor="#4285F4"
+          >
+            <h2 className="text-[15px] font-semibold text-[#202124] cursor-help">
+              Service level by 30-min interval
+            </h2>
+          </InfoTooltip>
           <div className="flex items-center gap-4 text-xs text-[#5F6368]">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-0.5 bg-[#9AA0A6] inline-block" aria-hidden="true" />
@@ -97,7 +120,7 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-0 border-t-2 border-dashed border-[#F9AB00] inline-block" aria-hidden="true" />
-              Target ({targetSlPct}%)
+              Goal ({targetSlPct}%)
             </span>
           </div>
         </div>
@@ -112,23 +135,23 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
               </span>
               <span>{formatSigned((activeScen.sl - activeBase.sl) * 100, 1, ' pp')}</span>
               <span>
-                ASA {activeScen.asaSeconds === null ? 'Unstable' : `${formatNumber(activeScen.asaSeconds, 0)}s`}
+                Wait {activeScen.asaSeconds === null ? 'Overloaded' : `${formatNumber(activeScen.asaSeconds, 0)}s`}
               </span>
             </>
           ) : (
             <span className="font-sans text-[#5F6368]">
-              Hover chart or table rows to inspect interval metrics across both views.
+              Move mouse across the chart to see a quick plain-English readout for any half-hour.
             </span>
           )}
         </div>
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-auto select-none"
+          className="w-full h-auto select-none cursor-crosshair"
           role="img"
-          aria-label="Service level by half-hour interval comparing baseline, scenario, and target service level"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => onHoverIndex(null)}
+          aria-label="Service level by half-hour interval comparing baseline, scenario, and target goal"
+          onMouseMove={makeMouseMove('sl')}
+          onMouseLeave={handleMouseLeave}
         >
           {[0, 0.25, 0.5, 0.75, 1].map((tick) => {
             const y = yPos(tick, 1);
@@ -251,24 +274,63 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
             </g>
           )}
         </svg>
+
+        {hoverChart === 'sl' && activeScen && activeBase && (
+          <FloatingChartTip
+            pos={mousePos}
+            title={`Interval ${activeScen.interval} - Service Level`}
+            accentColor={activeScen.slBreach ? '#EA4335' : '#4285F4'}
+            lines={[
+              { label: 'Baseline SL', value: `${formatNumber(activeBase.sl * 100, 1)}%` },
+              {
+                label: 'Scenario SL',
+                value: `${formatNumber(activeScen.sl * 100, 1)}%`,
+                colorClass: activeScen.slBreach ? 'text-[#C5221F]' : 'text-[#137333]',
+              },
+              {
+                label: 'Average Wait',
+                value: activeScen.asaSeconds === null ? 'Overloaded' : `${formatNumber(activeScen.asaSeconds, 0)} sec`,
+              },
+              {
+                label: 'Contacts',
+                value: formatNumber(activeScen.contacts, 0),
+              },
+            ]}
+            interpretation={
+              activeScen.unstable
+                ? 'Queue is overloaded. Incoming work exceeds available agents, so wait times keep growing.'
+                : activeScen.slBreach
+                  ? `Below your ${targetSlPct}% goal. Add about ${Math.max(1, (activeScen.requiredAvailable ?? activeScen.available + 1) - activeScen.available)} more live agents to hit target.`
+                  : `Healthy window. Team meets the ${targetSlPct}% speed goal with comfortable buffer.`
+            }
+          />
+        )}
       </section>
 
-      {/* Chart 2: Offered Load vs Available Agents */}
+      {/* Chart 2: Workload vs Available Agents */}
       <section className="border border-[#DADCE0] bg-white rounded-xl p-5 flex flex-col">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
-          <h2 className="text-[15px] font-semibold text-[#202124]">Offered load vs. available agents</h2>
+          <InfoTooltip
+            title="Workload vs. Live Agents"
+            body="Compares incoming workload (in Erlangs, adjusted for chat/app multi-tasking) against live agents on the queue. When the blue line rises above green, callers back up."
+            accentColor="#34A853"
+          >
+            <h2 className="text-[15px] font-semibold text-[#202124] cursor-help">
+              Workload vs. live agents
+            </h2>
+          </InfoTooltip>
           <div className="flex items-center gap-4 text-xs text-[#5F6368]">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-[2.5px] bg-[#4285F4] inline-block" aria-hidden="true" />
-              Offered Erlangs
+              Workload (Erlangs)
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-[2.5px] bg-[#34A853] inline-block" aria-hidden="true" />
-              Avail. agents
+              Live agents
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3.5 h-0 border-t-2 border-dashed border-[#F9AB00] inline-block" aria-hidden="true" />
-              {maxOccupancyPct}% occ. cap
+              {maxOccupancyPct}% burnout cap
             </span>
           </div>
         </div>
@@ -278,26 +340,26 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
             <>
               <span className="font-semibold text-[#202124]">{activeScen.interval}</span>
               <span className="text-[#1A73E8] font-semibold">Load {formatNumber(activeScen.erlangs, 2)} E</span>
-              <span className="text-[#137333] font-semibold">Avail {activeScen.available}</span>
-              <span>Need {activeScen.requiredAvailable ?? '—'}</span>
+              <span className="text-[#137333] font-semibold">Live {activeScen.available}</span>
+              <span>Need {activeScen.requiredAvailable ?? '-'}</span>
               <span className={activeScen.occBreach ? 'text-[#B06000] font-semibold' : ''}>
-                Occ {activeScen.occupancy === null ? '∞' : `${formatNumber(activeScen.occupancy * 100, 0)}%`}
+                Busy {activeScen.occupancy === null ? '>100%' : `${formatNumber(activeScen.occupancy * 100, 0)}%`}
               </span>
             </>
           ) : (
             <span className="font-sans text-[#5F6368]">
-              Intervals where Offered Erlangs exceed Available Agents are unstable in Erlang C.
+              Keep the blue workload line under the yellow burnout cap for steady agent pacing.
             </span>
           )}
         </div>
 
         <svg
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-auto select-none"
+          className="w-full h-auto select-none cursor-crosshair"
           role="img"
-          aria-label="Offered load in Erlangs versus available agents and occupancy ceiling by half-hour interval"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => onHoverIndex(null)}
+          aria-label="Workload in Erlangs versus available live agents and burnout ceiling by half-hour interval"
+          onMouseMove={makeMouseMove('load')}
+          onMouseLeave={handleMouseLeave}
         >
           {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
             const val = peakLoadAxis * frac;
@@ -410,6 +472,33 @@ export const InteractiveCharts: React.FC<ChartsProps> = ({
             </g>
           )}
         </svg>
+
+        {hoverChart === 'load' && activeScen && (
+          <FloatingChartTip
+            pos={mousePos}
+            title={`Interval ${activeScen.interval} - Team Load`}
+            accentColor={activeScen.unstable ? '#EA4335' : activeScen.occBreach ? '#F9AB00' : '#34A853'}
+            lines={[
+              { label: 'Workload', value: `${formatNumber(activeScen.erlangs, 2)} Erlangs`, colorClass: 'text-[#1A73E8]' },
+              { label: 'Live Agents', value: `${activeScen.available} agents`, colorClass: 'text-[#137333]' },
+              { label: 'Needed for Goal', value: activeScen.requiredAvailable !== null ? `${activeScen.requiredAvailable} agents` : '-' },
+              {
+                label: 'Agent Busy Rate',
+                value: activeScen.occupancy === null ? '>100%' : `${formatNumber(activeScen.occupancy * 100, 0)}%`,
+                colorClass: activeScen.occBreach ? 'text-[#B06000]' : 'text-[#202124]',
+              },
+            ]}
+            interpretation={
+              activeScen.unstable
+                ? 'Red zone: more work is arriving than live agents can finish, causing instant backlog.'
+                : activeScen.occBreach
+                  ? `Agents are working above the ${maxOccupancyPct}% burnout cap. Sustained high busy rates raise attrition.`
+                  : activeScen.concurrency > 1.05
+                    ? `Balanced load. Channel multi-tasking (${formatNumber(activeScen.concurrency, 2)}x concurrency) helps agents absorb volume.`
+                    : 'Balanced load. Live agents stay below the burnout cap with room for brief surges.'
+            }
+          />
+        )}
       </section>
     </div>
   );

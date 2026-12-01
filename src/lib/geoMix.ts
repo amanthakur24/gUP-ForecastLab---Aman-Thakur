@@ -126,21 +126,29 @@ export function evaluateGeoMix(
   const targetSl = inputs.targetSlPct / 100;
   const maxOcc = inputs.maxOccupancyPct / 100;
 
-  // Scale volume by 4x to represent a multi-site regional/global enterprise queue pool
-  const GLOBAL_POOL_SCALE = 4;
+  // Normalize to a realistic multi-site enterprise pool (~600 contacts/interval across 4 hubs)
+  // so both All-Products and single Product+Channel views avoid small-queue integer rounding noise.
+  const avgIntervalContacts =
+    records.length > 0
+      ? records.reduce((s, r) => s + r.forecast_contacts, 0) / records.length
+      : 40;
+  const GLOBAL_POOL_SCALE = Math.max(4, Math.min(36, Math.round(600 / Math.max(12, avgIntervalContacts))));
+  const IN_HOUSE_BENCHMARK_RATE = 49; // Avg Austin ($54) & Dublin ($44) in-house rate
+  const IN_HOUSE_BENCHMARK_SHRINK = 0.235;
 
   const rawTotalShare = sites.reduce((sum, s) => sum + (inputs.shares[s.id] ?? 0), 0);
   const normFactor = rawTotalShare > 0 ? 100 / rawTotalShare : 1;
 
-  // Baseline comparison: 100% routed to in-house single-site average rate ($48/hr, 25% shrink, 1.0x AHT)
+  // Baseline comparison: 100% staffed in-house (US/EMEA benchmark rate $49/hr, 23.5% shrinkage, 1.0x AHT)
   let singleRegionBaselineCost = 0;
   for (const r of records) {
+    const concurrency = r.concurrency && r.concurrency > 0 ? r.concurrency : 1;
     const v = r.forecast_contacts * GLOBAL_POOL_SCALE * volFactor;
-    const h = r.aht_seconds;
-    const a = (v * h) / INTERVAL_SECONDS;
-    const req = requiredAvailableAgents(a, h, targetSl, inputs.waitSeconds, maxOcc).total ?? Math.ceil(a / maxOcc);
-    const sched = Math.ceil(req / (1 - r.shrinkage));
-    singleRegionBaselineCost += sched * r.hourly_agent_cost * 0.5;
+    const effH = r.aht_seconds / concurrency;
+    const a = (v * effH) / INTERVAL_SECONDS;
+    const req = requiredAvailableAgents(a, effH, targetSl, inputs.waitSeconds, maxOcc).total ?? Math.ceil(a / maxOcc);
+    const sched = Math.ceil(req / (1 - IN_HOUSE_BENCHMARK_SHRINK));
+    singleRegionBaselineCost += sched * IN_HOUSE_BENCHMARK_RATE * 0.5;
   }
 
   const siteResults: SiteSimulationResult[] = sites.map((site) => {
@@ -161,9 +169,11 @@ export function evaluateGeoMix(
     let eligibleContacts = 0;
 
     for (const r of records) {
+      const concurrency = r.concurrency && r.concurrency > 0 ? r.concurrency : 1;
       const v = r.forecast_contacts * GLOBAL_POOL_SCALE * volFactor * shareFrac;
       const h = r.aht_seconds * effectiveMult;
-      const a = (v * h) / INTERVAL_SECONDS;
+      const effH = h / concurrency;
+      const a = (v * effH) / INTERVAL_SECONDS;
 
       allocatedContacts += v;
       totalWeightedAht += v * h;
@@ -172,11 +182,11 @@ export function evaluateGeoMix(
       const reqAvail =
         v <= 0
           ? 0
-          : (requiredAvailableAgents(a, h, targetSl, inputs.waitSeconds, maxOcc).total ??
+          : (requiredAvailableAgents(a, effH, targetSl, inputs.waitSeconds, maxOcc).total ??
               Math.ceil(a / maxOcc));
       const reqSched = reqAvail === 0 ? 0 : Math.ceil(reqAvail / (1 - shrinkFrac));
       const actualAvail = Math.floor(reqSched * (1 - shrinkFrac));
-      const sl = v <= 0 ? 1 : erlangCServiceLevel(a, Math.max(actualAvail, reqAvail), h, inputs.waitSeconds);
+      const sl = v <= 0 ? 1 : erlangCServiceLevel(a, Math.max(actualAvail, reqAvail), effH, inputs.waitSeconds);
 
       eligibleContacts += v * sl;
       peakRequiredAvailable = Math.max(peakRequiredAvailable, reqAvail);

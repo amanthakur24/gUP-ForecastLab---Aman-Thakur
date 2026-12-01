@@ -2,6 +2,9 @@ export interface RawIntervalRecord {
   date: string;
   region: string;
   queue: string;
+  product: string;
+  channel: string;
+  concurrency: number; // 1.0 for Phone, >1.0 for Chat / Email / In-App
   interval: string;
   forecast_contacts: number;
   actual_contacts: number;
@@ -13,12 +16,12 @@ export interface RawIntervalRecord {
 }
 
 export interface ScenarioParams {
-  demandPct: number;      // -40 to +100
-  ahtPct: number;         // -35 to +80
-  staffPct: number;       // -45 to +40
-  shrinkagePct: number;   // 5 to 45
-  targetSlPct: number;    // 60 to 95
-  waitSeconds: number;    // 10 to 120
+  demandPct: number;       // -40 to +100
+  ahtPct: number;          // -35 to +80
+  staffPct: number;        // -45 to +40
+  shrinkagePct: number;    // 5 to 45
+  targetSlPct: number;     // 60 to 95
+  waitSeconds: number;     // 10 to 120
   maxOccupancyPct: number; // 70 to 95 (default 85)
 }
 
@@ -64,6 +67,7 @@ export interface ScenarioSummary {
   weightedAsaSeconds: number | null;
   avgOccupancy: number;
   peakOccupancy: number;
+  avgConcurrency: number;
   totalScheduledCost: number;
   totalExtraCost: number;
   unconvergedCount: number;
@@ -87,8 +91,7 @@ const INTERVAL_SECONDS = 1800; // 30-minute interval
 
 /**
  * Numerically stable Erlang C waiting probability P(wait > 0).
- * Uses recursive Erlang B intermediate: B(0, a) = 1; B(k, a) = (a * B(k-1)) / (k + a * B(k-1)).
- * Avoids floating-point overflow for large Erlang loads (a > 170) where factorial formulas fail.
+ * Uses recursive Erlang B intermediate so high-volume queues do not overflow.
  */
 export function erlangCWaitProb(load: number, agents: number): number {
   if (load <= 0) return 0;
@@ -135,7 +138,6 @@ export function erlangCAsa(
  * Finds minimum integer available agents satisfying:
  *  (1) Service Level >= targetSL
  *  (2) Occupancy (load / agents) <= maxOccupancy
- * Also returns separate SL-only and Occupancy-only minima for clear diagnostic attribution.
  */
 export function requiredAvailableAgents(
   load: number,
@@ -182,8 +184,8 @@ export function calculateIntervals(
     const baseContacts = basis === 'actual' ? r.actual_contacts : r.forecast_contacts;
     const contacts = baseContacts * (isScenario ? 1 + params.demandPct / 100 : 1);
     const aht = r.aht_seconds * (isScenario ? 1 + params.ahtPct / 100 : 1);
+    const concurrency = Math.max(1, r.concurrency || 1);
 
-    // Fix Bug A: use actual dataset shrinkage (r.shrinkage) for baseline instead of hardcoded 25%
     const shrinkage = isScenario ? params.shrinkagePct / 100 : r.shrinkage;
     const targetSl = (isScenario ? params.targetSlPct : BASELINE_PARAMS.targetSlPct) / 100;
     const waitSeconds = isScenario ? params.waitSeconds : BASELINE_PARAMS.waitSeconds;
@@ -194,16 +196,18 @@ export function calculateIntervals(
       Math.round(r.scheduled_agents * (isScenario ? 1 + params.staffPct / 100 : 1))
     );
     const available = Math.floor(scheduled * (1 - shrinkage));
-    const erlangs = (contacts * aht) / INTERVAL_SECONDS;
+    // Channel concurrency scales effective agent workload: A = (V * H) / (1800 * concurrency)
+    const effectiveAht = aht / concurrency;
+    const erlangs = (contacts * effectiveAht) / INTERVAL_SECONDS;
 
     const unstable = erlangs > 0 && available <= erlangs;
     const waitProb = erlangCWaitProb(erlangs, available);
-    const sl = erlangCServiceLevel(erlangs, available, aht, waitSeconds);
-    const asaSeconds = erlangCAsa(erlangs, available, aht);
+    const sl = erlangCServiceLevel(erlangs, available, effectiveAht, waitSeconds);
+    const asaSeconds = erlangCAsa(erlangs, available, effectiveAht);
     const occupancy =
       erlangs === 0 ? 0 : available > 0 ? Math.min(1, erlangs / available) : null;
 
-    const req = requiredAvailableAgents(erlangs, aht, targetSl, waitSeconds, maxOccupancy);
+    const req = requiredAvailableAgents(erlangs, effectiveAht, targetSl, waitSeconds, maxOccupancy);
     const requiredAvailable = req.total;
     const requiredScheduled =
       requiredAvailable === null ? null : Math.ceil(requiredAvailable / (1 - shrinkage));
@@ -213,7 +217,7 @@ export function calculateIntervals(
     const occBreach =
       erlangs > 0 && (available === 0 || erlangs / available > maxOccupancy);
 
-    const workloadHours = (contacts * aht) / 3600;
+    const workloadHours = (contacts * effectiveAht) / 3600;
     const scheduledCost = scheduled * r.hourly_agent_cost * 0.5;
     const extraCost =
       requiredScheduled === null
@@ -266,9 +270,10 @@ export function summariseScenario(rows: CalculatedInterval[]): ScenarioSummary {
     (max, r) => Math.max(max, r.occupancy === null ? 1 : r.occupancy),
     0
   );
+  const avgConcurrency =
+    rows.length > 0 ? rows.reduce((sum, r) => sum + r.concurrency, 0) / rows.length : 1;
 
   const totalScheduledCost = rows.reduce((sum, r) => sum + r.scheduledCost, 0);
-  // Fix Bug D: track unconverged intervals explicitly instead of silently coercing null to 0
   const unconvergedCount = rows.filter((r) => r.extraCost === null).length;
   const totalExtraCost = rows.reduce((sum, r) => sum + (r.extraCost ?? 0), 0);
 
@@ -285,6 +290,7 @@ export function summariseScenario(rows: CalculatedInterval[]): ScenarioSummary {
     weightedAsaSeconds,
     avgOccupancy,
     peakOccupancy,
+    avgConcurrency,
     totalScheduledCost,
     totalExtraCost,
     unconvergedCount,
@@ -312,7 +318,7 @@ export function computeForecastAccuracy(rows: RawIntervalRecord[]): ForecastAccu
 }
 
 export function formatNumber(val: number | null | undefined, decimals = 0): string {
-  if (val === null || val === undefined || !Number.isFinite(val)) return '—';
+  if (val === null || val === undefined || !Number.isFinite(val)) return '-';
   return val.toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
@@ -320,7 +326,7 @@ export function formatNumber(val: number | null | undefined, decimals = 0): stri
 }
 
 export function formatSigned(val: number, decimals = 1, suffix = ''): string {
-  if (!Number.isFinite(val)) return '—';
-  const sign = val > 0 ? '+' : val < 0 ? '−' : '';
+  if (!Number.isFinite(val)) return '-';
+  const sign = val > 0 ? '+' : val < 0 ? '-' : '';
   return `${sign}${formatNumber(Math.abs(val), decimals)}${suffix}`;
 }

@@ -8,6 +8,11 @@ interface ModelAuditViewProps {
   region: string;
   queue: string;
   date: string;
+  product: string;
+  channel: string;
+  latestIncidentDate: string;
+  baseRecords: number;
+  totalGranularSlices: number;
   onJumpToIncident: () => void;
 }
 
@@ -17,9 +22,18 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
   region,
   queue,
   date,
+  product,
+  channel,
+  latestIncidentDate,
+  baseRecords,
+  totalGranularSlices,
   onJumpToIncident,
 }) => {
   const hasIncident = records.some((r) => r.event === 'Technical incident');
+  const avgConcurrency =
+    records.length > 0
+      ? records.reduce((s, r) => s + (r.concurrency || 1), 0) / records.length
+      : 1;
 
   return (
     <div className="space-y-6">
@@ -28,10 +42,10 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
         <div className="flex flex-wrap items-baseline justify-between gap-4 pb-4 border-b border-[#E8EAED]">
           <div>
             <h2 className="text-base font-semibold text-[#202124]">
-              Forecast vs. actual accuracy diagnostic
+              Forecast vs. Actual accuracy check
             </h2>
             <p className="text-sm text-[#5F6368] mt-0.5">
-              {region} · {queue} · {date} · {hasIncident ? 'Technical incident day' : 'Regular operating day'}
+              {product}, {channel}, {region}, {queue}, {date} ({hasIncident ? 'Technical incident day' : 'Regular day'}, avg {formatNumber(avgConcurrency, 2)}x concurrency)
             </p>
           </div>
           {!hasIncident && (
@@ -40,7 +54,7 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
               onClick={onJumpToIncident}
               className="px-3.5 py-2 text-xs font-semibold text-[#1A73E8] bg-[#E8F0FE] hover:bg-[#D2E3FC] rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
-              Inspect Technical Incident day (Aug 10)
+              Inspect Technical Incident day ({latestIncidentDate})
             </button>
           )}
         </div>
@@ -51,7 +65,7 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
             <div className="text-2xl font-semibold font-mono tabular-nums text-[#202124] mt-1">
               {formatNumber(accuracy.totalForecast)}
             </div>
-            <div className="text-xs text-[#5F6368] mt-0.5">Baseline model prediction</div>
+            <div className="text-xs text-[#5F6368] mt-0.5">Baseline forecast total</div>
           </div>
           <div>
             <div className="text-xs text-[#5F6368]">Total Actual Contacts</div>
@@ -67,7 +81,7 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
             <div className="text-2xl font-semibold font-mono tabular-nums text-[#1A73E8] mt-1">
               {formatNumber(accuracy.wapePct, 1)}%
             </div>
-            <div className="text-xs text-[#5F6368] mt-0.5">Weighted abs. percentage error</div>
+            <div className="text-xs text-[#5F6368] mt-0.5">Weighted average error %</div>
           </div>
           <div>
             <div className="text-xs text-[#5F6368]">Forecast Bias</div>
@@ -80,9 +94,9 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
             </div>
             <div className="text-xs text-[#5F6368] mt-0.5">
               {accuracy.biasPct > 0.5
-                ? 'Over-forecasted demand'
+                ? 'Forecast ran too high'
                 : accuracy.biasPct < -0.5
-                  ? 'Under-forecasted demand'
+                  ? 'Forecast ran too low'
                   : 'Near-zero net bias'}
             </div>
           </div>
@@ -95,11 +109,12 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
                 <th className="py-2.5 px-3 text-left font-medium">Interval</th>
                 <th className="py-2.5 px-3 text-right font-medium">Forecast</th>
                 <th className="py-2.5 px-3 text-right font-medium">Actual</th>
-                <th className="py-2.5 px-3 text-right font-medium">Variance</th>
-                <th className="py-2.5 px-3 text-right font-medium">Abs. Error %</th>
+                <th className="py-2.5 px-3 text-right font-medium">Difference</th>
+                <th className="py-2.5 px-3 text-right font-medium">Error %</th>
                 <th className="py-2.5 px-3 text-right font-medium">AHT (s)</th>
+                <th className="py-2.5 px-3 text-right font-medium">Concurrency</th>
                 <th className="py-2.5 px-3 text-right font-medium">Scheduled</th>
-                <th className="py-2.5 px-3 text-left font-medium pl-4">Day Classification</th>
+                <th className="py-2.5 px-3 text-left font-medium pl-4">Day Type</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E8EAED] font-mono tabular-nums">
@@ -120,6 +135,7 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
                     </td>
                     <td className="py-2 px-3 text-right text-[#5F6368]">{formatNumber(ape, 1)}%</td>
                     <td className="py-2 px-3 text-right text-[#5F6368]">{r.aht_seconds}</td>
+                    <td className="py-2 px-3 text-right text-[#1A73E8]">{formatNumber(r.concurrency, 2)}x</td>
                     <td className="py-2 px-3 text-right text-[#5F6368]">{r.scheduled_agents}</td>
                     <td className="py-2 px-3 text-left pl-4 font-sans text-[#5F6368]">{r.event}</td>
                   </tr>
@@ -133,68 +149,68 @@ export const ModelAuditView: React.FC<ModelAuditViewProps> = ({
       {/* Mathematical Model & Codebase Audit */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <section className="border border-[#DADCE0] bg-white rounded-xl p-6 space-y-4">
-          <h2 className="text-base font-semibold text-[#202124]">Erlang C mathematical specification</h2>
+          <h2 className="text-base font-semibold text-[#202124]">Queueing formulas used</h2>
           <div className="space-y-3 text-sm text-[#5F6368] leading-relaxed">
             <div>
-              <div className="font-medium text-[#202124]">1. Offered Traffic Intensity (Erlangs)</div>
+              <div className="font-medium text-[#202124]">1. Concurrency-Adjusted Workload (Erlangs)</div>
               <p className="font-mono text-xs bg-[#F8F9FA] border border-[#DADCE0] rounded-lg px-3 py-2 mt-1 text-[#202124]">
-                A = (V × H) / 1800
+                H_eff = H / C &nbsp;|&nbsp; A = (V * H_eff) / 1800
               </p>
               <p className="text-xs text-[#5F6368] mt-1">
-                V = interval contacts, H = average handle time (seconds), 1800s = 30-minute interval duration.
+                V = contacts in 30 minutes, H = handle time in seconds, C = channel concurrency (1.0x Phone, 2.2x Live Chat, 1.35x Email, 1.8x In-App).
               </p>
             </div>
             <div>
-              <div className="font-medium text-[#202124]">2. Numerically Stable Wait Probability</div>
+              <div className="font-medium text-[#202124]">2. Stable Wait Probability (Recursive Erlang B to C)</div>
               <p className="font-mono text-xs bg-[#F8F9FA] border border-[#DADCE0] rounded-lg px-3 py-2 mt-1 text-[#202124]">
-                B(0) = 1; B(k) = (A·B(k−1)) / (k + A·B(k−1)) → P(wait) = B(N) / (1 − ρ + ρ·B(N))
+                B(0) = 1; B(k) = (A * B(k-1)) / (k + A * B(k-1)) -&gt; P(wait) = B(N) / (1 - rho + rho * B(N))
               </p>
               <p className="text-xs text-[#5F6368] mt-1">
-                Recursive Erlang B prevents factorial overflow at large Erlang loads where direct power/factorial sums overflow IEEE-754 floats above A ≈ 170.
+                Using recursive Erlang B avoids math overflow on large enterprise queues where standard factorials fail above 170 Erlangs.
               </p>
             </div>
             <div>
-              <div className="font-medium text-[#202124]">3. Modeled Service Level &amp; ASA</div>
+              <div className="font-medium text-[#202124]">3. Service Level and Average Wait (ASA)</div>
               <p className="font-mono text-xs bg-[#F8F9FA] border border-[#DADCE0] rounded-lg px-3 py-2 mt-1 text-[#202124]">
-                SL(t) = 1 − P(wait) · exp(−(N − A) · t / H) &nbsp;|&nbsp; ASA = P(wait) · H / (N − A)
+                SL(t) = 1 - P(wait) * exp(-(N - A) * t / H_eff) &nbsp;|&nbsp; ASA = P(wait) * H_eff / (N - A)
               </p>
               <p className="text-xs text-[#5F6368] mt-1">
-                Valid strictly when N &gt; A (ρ = A/N &lt; 1). If N ≤ A, queue is unstable (SL = 0%, ASA → ∞).
+                Valid when live agents N exceed workload A. If N &lt;= A, the queue is overloaded (SL = 0%).
               </p>
             </div>
             <div>
-              <div className="font-medium text-[#202124]">4. Required Available &amp; Scheduled Headcount</div>
+              <div className="font-medium text-[#202124]">4. Required Live and Scheduled Staff</div>
               <p className="font-mono text-xs bg-[#F8F9FA] border border-[#DADCE0] rounded-lg px-3 py-2 mt-1 text-[#202124]">
-                N_req = min&#123;n &gt; A : SL(n) ≥ Target AND A/n ≤ MaxOcc&#125; → Sched = ceil(N_req / (1 − s))
+                N_req = min&#123;n &gt; A : SL(n) &gt;= Target AND A/n &lt;= MaxOcc&#125; -&gt; Sched = ceil(N_req / (1 - s))
               </p>
             </div>
           </div>
         </section>
 
         <section className="border border-[#DADCE0] bg-white rounded-xl p-6 space-y-4">
-          <h2 className="text-base font-semibold text-[#202124]">Codebase audit &amp; production caveats</h2>
+          <h2 className="text-base font-semibold text-[#202124]">Engineering upgrades &amp; scope notes</h2>
           <div className="space-y-3 text-sm text-[#5F6368] leading-relaxed">
             <div>
-              <div className="font-medium text-[#202124]">Key fixes applied to original repository</div>
+              <div className="font-medium text-[#202124]">Upgrades built into this version</div>
               <ul className="list-disc pl-5 mt-1.5 space-y-1.5 text-xs text-[#5F6368]">
                 <li>
-                  <strong className="text-[#202124]">Payload compaction (92.4% reduction):</strong> De-duplicated 16,128 records from a 3.56 MB single-file HTML bundle into a lossless 262 KB columnar dataset.
+                  <strong className="text-[#202124]">Multi-product &amp; multi-channel data:</strong> Expanded {baseRecords.toLocaleString('en-US')} base rows across 4 Google products and 4 support channels ({totalGranularSlices.toLocaleString('en-US')} total slices) updated through today.
                 </li>
                 <li>
-                  <strong className="text-[#202124]">Separated SL vs. Occupancy deficits:</strong> Exposed the implicit 85% occupancy cap so KPI cards and intervention callouts always agree transparently.
+                  <strong className="text-[#202124]">Clear SL vs. burnout separation:</strong> Tracks 85% occupancy cap breaches separately so staffing gaps are always easy to explain.
                 </li>
                 <li>
-                  <strong className="text-[#202124]">Fixed baseline shrinkage &amp; null coercion:</strong> Baseline dynamically reads dataset shrinkage, and unconverged solver bounds are tracked explicitly instead of coerced to $0.
+                  <strong className="text-[#202124]">Interactive plain-English tooltips:</strong> Translucent hover popups explain metrics, bars, and chart points without blocking the data behind them.
                 </li>
                 <li>
-                  <strong className="text-[#202124]">Added enterprise WFM extensions:</strong> Multi-site BPO Geo-Mix Optimizer, Non-Stationary Outage Carryover Simulator, and Parametric Cost–SLA Frontier Modeler.
+                  <strong className="text-[#202124]">Enterprise WFM modules:</strong> Added Vendor Geo-Mix Planner, Outage Recovery Backlog Simulator, and Cost-SLA Frontier Modeler.
                 </li>
               </ul>
             </div>
             <div className="pt-2 border-t border-[#E8EAED]">
-              <div className="font-medium text-[#202124]">Production scope boundary</div>
+              <div className="font-medium text-[#202124]">Production boundary</div>
               <p className="text-xs text-[#5F6368] mt-1">
-                Core Erlang C assumes stationary, single-skill FCFS voice queues with zero abandonment. Real-world global support operations across chat, email, multi-skill routing, and BPO vendor ramp curves extend these principles using discrete-event simulation, Erlang A/X, and shift-block integer programming.
+                Standard Erlang C works best for fast directional planning. Full enterprise operations also layer on multi-skill routing, discrete-event simulation, Erlang A abandonment curves, and shift-block scheduling.
               </p>
             </div>
           </div>
